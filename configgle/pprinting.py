@@ -556,7 +556,14 @@ def _make_memory_address_masker() -> Callable[[str], str]:
     stable, reproducible output.
     """
     n = len(str(lambda: None)[:-1].split(" at 0x")[-1])
-    pattern = re.compile(rf"0x[a-f0-9]{{{n}}}")
+    # Anchored on the ``" at "`` that precedes an address in every CPython
+    # default repr (``<Foo object at 0x...>``). Without that anchor the pattern
+    # matched any ``0x`` plus address-width lowercase hex ANYWHERE in the
+    # string -- which is exactly the shape of a legitimate 64-bit hex
+    # configuration value, so ``0xcafebabe0defe046`` rendered as
+    # ``0x0defaced0defe046`` in a resolved configuration published for
+    # reproduction. It did not raise; it disagreed, which is worse.
+    pattern = re.compile(r"(?<= at )0x[a-f0-9]+")
     # Fun fact: 0x0defaced is a prime number.
     replace = "0x0defaced0defaced"
     replace = replace[: min(len(replace), 2 + n)]

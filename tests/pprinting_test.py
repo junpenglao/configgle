@@ -194,6 +194,40 @@ def test_mask_memory_addresses_function():
     assert "0defaced" in result
 
 
+def test_mask_leaves_hex_config_values_alone():
+    """A 0x-prefixed config value is not a memory address.
+
+    The masker matched any ``0x`` followed by platform-address-width lowercase
+    hex, anywhere in the string. A legitimate 64-bit hex configuration value has
+    exactly that shape, so it was silently rewritten to the placeholder: a
+    resolved configuration published for reproduction rendered
+    ``0xcafebabe0defe046`` as ``0x0defaced0defe046``.
+
+    That is the worst shape a defect in this output can take -- it does not
+    raise, it disagrees. A reader following the published configuration computes
+    a different fingerprint and concludes the measurement does not reproduce.
+
+    A real address only ever appears after ``" at "`` in a repr, which is what
+    the pattern now requires.
+    """
+    for value in (
+        "0xcafebabe0defe046",  # 16 lowercase hex digits: the reported case
+        "0xa1b2c3d4e5f6",  # exactly the platform address width
+        "0xdeadbeefcafebabe99",  # longer than the address width
+    ):
+        assert _MASK_MEMORY_ADDRESSES_FN(value) == value, (
+            f"config value {value} was rewritten by the address masker"
+        )
+
+
+def test_mask_still_masks_a_real_repr():
+    """The masker must keep doing its job for actual object reprs."""
+    text = "<__main__.Foo object at 0xf10e4c7ffb60>"
+    result = _MASK_MEMORY_ADDRESSES_FN(text)
+    assert "0xf10e4c7ffb60" not in result
+    assert "0defaced" in result
+
+
 def test_pretty_printer_try_to_finalize():
     """Test FigPrinter._try_to_finalize method."""
 
